@@ -60,10 +60,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {pyspark: "3.4.*", python: "3.11", java: "17"}
-          - {pyspark: "3.5.*", python: "3.11", java: "17"}
-          - {pyspark: "4.0.*", python: "3.12", java: "17"}
-          - {pyspark: "4.0.*", python: "3.12", java: "21"}
+          - {pyspark: "==3.4.*", python: "3.11", java: "17"}
+          - {pyspark: "==3.5.*", python: "3.11", java: "17"}
+          - {pyspark: "==4.0.*", python: "3.12", java: "17"}
+          - {pyspark: "==4.0.*", python: "3.12", java: "21"}
           - {pyspark: ">=4.1", python: "3.12", java: "21"}
     steps:
       - uses: actions/checkout@v4
