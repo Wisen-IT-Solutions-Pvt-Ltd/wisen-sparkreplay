@@ -1,0 +1,142 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  FORCE_COLOR: "1"
+
+jobs:
+  lint:
+    name: Lint, format, types, generated docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
+      - run: python tools/gen_docs.py --check
+
+  tests:
+    name: Offline tests (Python ${{ matrix.python }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.10", "3.11", "3.12", "3.13"]
+        include:
+          - {os: windows-latest, python: "3.12"}
+          - {os: macos-latest, python: "3.12"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ matrix.python }}", cache: pip}
+      - run: pip install -e ".[test,dashboard]" fsspec
+      - name: Unit, security and property tests (no Spark)
+        run: pytest tests/unit tests/security tests/property --cov=wisen_sparkreplay --cov-report=xml --cov-report=term
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        with: {name: coverage-offline, path: coverage.xml}
+
+  spark:
+    name: Spark ${{ matrix.pyspark }} (Python ${{ matrix.python }}, Java ${{ matrix.java }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {pyspark: "3.4.*", python: "3.11", java: "17"}
+          - {pyspark: "3.5.*", python: "3.11", java: "17"}
+          - {pyspark: "4.0.*", python: "3.12", java: "17"}
+          - {pyspark: "4.0.*", python: "3.12", java: "21"}
+          - {pyspark: ">=4.1", python: "3.12", java: "21"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ matrix.python }}", cache: pip}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "${{ matrix.java }}"}
+      - run: pip install -e ".[test,dashboard]" "pyspark${{ matrix.pyspark }}"
+      - name: Integration, replay correctness, snapshot restoration, determinism, streaming
+        run: pytest tests/integration -v --cov=wisen_sparkreplay --cov-report=xml
+      - name: Runnable examples
+        run: |
+          for f in examples/[0-2][0-9]_*.py; do
+            extra=""; [ "$(basename $f)" = "23_dashboard.py" ] && extra="--check"
+            python "$f" $extra > /dev/null || { echo "example $f failed"; exit 1; }
+          done
+
+  performance:
+    name: Overhead budgets and benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - run: pip install -e ".[test,spark]"
+      - run: pytest -m performance tests/performance
+      - run: python benchmarks/bench_overhead.py --out overhead-ci.json --repeat 5
+      - uses: actions/upload-artifact@v4
+        with: {name: overhead, path: overhead-ci.json}
+
+  security:
+    name: Security scans
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -e ".[all]" bandit pip-audit
+      - name: Bandit (medium and high severity)
+        run: bandit -q -r src -ll
+      - name: Known vulnerabilities in dependencies
+        run: pip-audit --skip-editable
+
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -e ".[docs]"
+      - run: mkdocs build --strict
+
+  build:
+    name: Build and check the distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install build twine
+      - run: python -m build
+      - run: twine check --strict dist/*
+      - name: Install the wheel in a clean environment (no PySpark)
+        run: |
+          python -m venv /tmp/wheel-env
+          /tmp/wheel-env/bin/pip install dist/*.whl
+          cd /tmp
+          /tmp/wheel-env/bin/sparkreplay version
+          /tmp/wheel-env/bin/sparkreplay init /tmp/repo
+          /tmp/wheel-env/bin/sparkreplay --repo /tmp/repo doctor
+          /tmp/wheel-env/bin/python -c "import wisen_sparkreplay as w; from wisen_sparkreplay.rules import default_registry; print(w.__version__, len(default_registry()))"
+      - uses: actions/upload-artifact@v4
+        with: {name: dist, path: dist/}

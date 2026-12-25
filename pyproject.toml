@@ -1,0 +1,201 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "wisen-sparkreplay"
+description = "Execution recording, dataset snapshots, time-travel debugging, selective replay and reproducibility validation for Apache PySpark."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [
+    { name = "Kannan Wisen (Kannan Subash)" },
+    { name = "Gym Prathap" },
+]
+maintainers = [{ name = "Wisen IT Solutions, Chennai, India", email = "info@wisenitsolutions.com" }]
+keywords = [
+    "pyspark", "apache-spark", "replay", "time-travel-debugging", "reproducibility", "data-engineering",
+    "snapshots", "lineage", "provenance", "dataset-diff", "regression-testing", "big-data", "etl",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: System Administrators",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Database",
+    "Topic :: Software Development :: Debuggers",
+    "Topic :: Software Development :: Testing",
+    "Topic :: System :: Distributed Computing",
+    "Typing :: Typed",
+]
+# The core install reads repositories, manifests, graphs, timelines and Parquet snapshots
+# without PySpark or Java. PySpark is an extra because Spark distributions (Databricks, EMR,
+# Dataproc, Synapse, spark-submit) ship their own copy, which a pip-installed one must not shadow.
+dependencies = [
+    "pydantic>=2.6,<3",
+    "networkx>=3.1",
+    "rich>=13",
+    "typer>=0.12",
+    "pyyaml>=6",
+    "jinja2>=3.1",
+    "packaging>=23",
+    "filelock>=3.12",
+    "pyarrow>=14",
+    "zstandard>=0.22; python_version < '3.14'",
+]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+spark = ["pyspark>=3.4"]
+# Offline (no JVM) dataset comparison of Parquet snapshots.
+duckdb = ["duckdb>=1.0"]
+dashboard = ["fastapi>=0.110", "uvicorn>=0.29"]
+delta = ["delta-spark>=3.0"]
+s3 = ["fsspec>=2023.1", "s3fs>=2023.1"]
+azure = ["fsspec>=2023.1", "adlfs>=2023.1"]
+gcp = ["fsspec>=2023.1", "gcsfs>=2023.1"]
+streaming = ["pyspark>=3.4"]
+ai = ["openai>=1.66", "anthropic>=1.0"]
+# Everything except PySpark itself (see the note on dependencies above).
+all = ["wisen-sparkreplay[duckdb,dashboard,s3,azure,gcp,ai]"]
+test = [
+    "pytest>=8",
+    "pytest-cov>=5",
+    "hypothesis>=6.100",
+    "httpx>=0.27",
+    "duckdb>=1.0",
+    "pandas>=1.5",
+]
+docs = ["mkdocs-material>=9.5"]
+dev = [
+    "wisen-sparkreplay[duckdb,dashboard,test,docs]",
+    "build>=1.2",
+    "mypy>=1.10",
+    "ruff>=0.6",
+    "twine>=5",
+    "types-PyYAML",
+    "bandit>=1.7",
+    "pip-audit>=2.7",
+    "pre-commit>=3.5",
+]
+
+[project.urls]
+Homepage = "https://pythontrainingcourses.com"
+"PySpark Course" = "https://pythontrainingcourses.com/data-engineering/pyspark-training/"
+"Data Engineering Course" = "https://pythontrainingcourses.com/data-engineering-training/"
+Documentation = "https://wisen-it-solutions-pvt-ltd.github.io/wisen-sparkreplay/"
+Repository = "https://github.com/Wisen-IT-Solutions-Pvt-Ltd/wisen-sparkreplay"
+Issues = "https://github.com/Wisen-IT-Solutions-Pvt-Ltd/wisen-sparkreplay/issues"
+Changelog = "https://github.com/Wisen-IT-Solutions-Pvt-Ltd/wisen-sparkreplay/blob/main/CHANGELOG.md"
+
+[project.scripts]
+sparkreplay = "wisen_sparkreplay.cli:main"
+
+[tool.hatch.version]
+path = "src/wisen_sparkreplay/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/wisen_sparkreplay"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "src/wisen_sparkreplay",
+    "tests",
+    "examples",
+    "benchmarks",
+    "tools",
+    "docs",
+    "mkdocs.yml",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "ROADMAP.md",
+    "IMPLEMENTATION_STATUS.md",
+    "ARCHITECTURE.md",
+    "COMPATIBILITY.md",
+    "LIMITATIONS.md",
+]
+exclude = ["**/__pycache__", "**/*.pyc", "docs/site", "examples/output"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "-ra -m 'not performance'"
+markers = [
+    "spark: needs PySpark and a Java runtime (local mode)",
+    "performance: measures the framework's own recording and replay overhead",
+    "network: binds a local TCP port",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning:pyspark.*",
+    "ignore::DeprecationWarning:py4j.*",
+    "ignore::ResourceWarning",
+]
+
+[tool.coverage.run]
+source = ["wisen_sparkreplay"]
+branch = true
+omit = ["*/__main__.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "@overload",
+]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["src/wisen_sparkreplay"]
+plugins = ["pydantic.mypy"]
+warn_unused_ignores = false
+
+[[tool.mypy.overrides]]
+module = [
+    "pyspark.*", "py4j.*", "openai.*", "anthropic.*", "zstandard.*", "uvicorn.*", "pandas.*",
+    "networkx.*", "fsspec.*", "pyarrow.*", "duckdb.*", "delta.*",
+]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "BLE", "SIM", "RUF", "PERF", "C4"]
+ignore = ["B008", "S101", "S311", "RUF012", "RUF001", "RUF002", "RUF003", "SIM108", "RUF022", "PERF203", "PERF401",
+          "E501", "SIM102", "SIM105", "S608"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/wisen_sparkreplay/__init__.py" = ["F401"]
+# Optional evidence and best-effort cleanup: absence is the answer, never a silent wrong result.
+"src/wisen_sparkreplay/{determinism,sources,streaming}.py" = ["S110", "RUF071"]
+"src/wisen_sparkreplay/recording/session.py" = ["S110"]
+"src/wisen_sparkreplay/replay/executor.py" = ["S110"]
+"src/wisen_sparkreplay/diff/engine.py" = ["S110"]
+"tests/**" = ["S", "B", "BLE", "PERF", "RUF", "SIM", "E731"]
+"examples/**" = ["S", "E501", "BLE", "T201"]
+"benchmarks/**" = ["S", "E501"]
+"tools/**" = ["S"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["wisen_sparkreplay", "helpers"]

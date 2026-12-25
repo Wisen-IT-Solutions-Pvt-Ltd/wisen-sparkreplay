@@ -1,0 +1,107 @@
+{
+  "generator": "wisen-sparkreplay 0.1.0",
+  "spark": "4.0.5",
+  "python": "3.12.13",
+  "machine": "AMD64",
+  "os": "Windows",
+  "rows": 200000,
+  "repeat": 9,
+  "median_ms": {
+    "plain_pyspark": 150.38,
+    "metadata_recording": 266.37,
+    "lightweight_recording": 297.43,
+    "selective_with_full_snapshot": 504.75,
+    "strict_replay_from_captured": 163.72,
+    "offline_preview_20_rows": 2.29,
+    "offline_parquet_footer_profile": 1.93,
+    "diagnostics_152_rules": 3.65
+  },
+  "all_ms": {
+    "plain_pyspark": [
+      204.13,
+      287.75,
+      145.02,
+      165.33,
+      184.48,
+      112.41,
+      119.48,
+      150.38,
+      117.58
+    ],
+    "metadata_recording": [
+      328.59,
+      427.04,
+      248.36,
+      266.37,
+      302.18,
+      271.08,
+      249.54,
+      242.12,
+      238.07
+    ],
+    "lightweight_recording": [
+      418.02,
+      375.68,
+      382.11,
+      280.67,
+      336.54,
+      268.3,
+      295.47,
+      234.76,
+      297.43
+    ],
+    "selective_with_full_snapshot": [
+      935.99,
+      589.08,
+      607.21,
+      514.02,
+      497.77,
+      504.75,
+      483.15,
+      484.76,
+      404.13
+    ],
+    "strict_replay_from_captured": [
+      175.42,
+      169.28,
+      158.16,
+      150.12
+    ],
+    "offline_preview_20_rows": [
+      3.81,
+      2.94,
+      2.43,
+      2.3,
+      2.21,
+      2.28,
+      2.23,
+      2.24,
+      2.29
+    ],
+    "offline_parquet_footer_profile": [
+      2.01,
+      1.88,
+      1.8,
+      1.93,
+      1.88,
+      2.22,
+      1.93,
+      2.24,
+      2.0
+    ],
+    "diagnostics_152_rules": [
+      9.94,
+      3.99,
+      3.65,
+      3.57,
+      3.54,
+      3.9,
+      3.65,
+      3.61,
+      3.67
+    ]
+  },
+  "environment_capture_ms": 165.04,
+  "packages_captured": 114,
+  "note": "medians of interleaved local-mode runs on this machine; recording overhead = scenario minus plain_pyspark"
+}

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wisen-sparkreplay</title>
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--line:#e1e4ea;--ink:#1d2433;--muted:#667085;--accent:#1f3a5f;--ok:#067647;--bad:#b42318;--warn:#b54708}
+@media (prefers-color-scheme: dark){:root{--bg:#12151c;--panel:#1a1f29;--line:#2b3240;--ink:#e6e9ef;--muted:#98a2b3;--accent:#8fb3e8}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+header{display:flex;align-items:center;gap:18px;padding:10px 20px;background:var(--accent);color:#fff}
+header h1{font-size:16px;margin:0}nav button{background:none;border:0;color:#fff;opacity:.75;cursor:pointer;font-size:13px;padding:6px 8px}nav button.on{opacity:1;border-bottom:2px solid #fff}
+main{padding:16px 20px;max-width:1400px;margin:0 auto}.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:14px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}th,td{text-align:left;padding:5px 7px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:600}
+tr.sel{background:rgba(31,58,95,.08)}tr[data-id]{cursor:pointer}.muted{color:var(--muted)}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+input,select{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink)}
+.row{display:flex;gap:14px;flex-wrap:wrap}.row>.panel{flex:1;min-width:320px}pre{white-space:pre-wrap;font-size:12px;margin:0}
+svg text{font-size:11px;fill:var(--ink)}svg rect{fill:var(--panel);stroke:var(--line)}svg rect.snap{stroke:var(--ok);stroke-width:2}svg rect.nr{stroke:var(--bad);stroke-dasharray:3 2}svg rect.fail{fill:rgba(180,35,24,.12)}svg path{stroke:var(--muted);fill:none}
+.chip{display:inline-block;padding:1px 6px;border-radius:10px;border:1px solid var(--line);font-size:11px;margin-right:4px}
+footer{font-size:12px;color:var(--muted);padding:10px 20px 24px;max-width:1400px;margin:0 auto}footer a{color:var(--muted)}
+</style>
+</head>
+<body>
+<header><h1>wisen-sparkreplay</h1>
+<nav id="tabs"></nav>
+<span class="muted" style="margin-left:auto;color:#dfe6f0" id="runlabel">no run selected</span></header>
+<main id="main"></main>
+<footer>Read-only view of recorded evidence. Scores are heuristics, not probabilities; verdicts apply to their declared policies.
+Learn Spark debugging: <a href="https://pythontrainingcourses.com/data-engineering/pyspark-training/" title="PySpark Course">PySpark Course</a> ·
+<a href="https://pythontrainingcourses.com/data-engineering-training/" title="Data Engineering Course">Data Engineering Course</a> ·
+<a href="https://pythontrainingcourses.com" title="Python training courses by Wisen IT Solutions">Homepage</a></footer>
+<script>
+"use strict";
+const TABS=["History","Graph","Debugger","Replay planner","Compare","Branches","Storage","Reproducibility"];
+let state={tab:"History",run:null,step:null};
+function h(tag,attrs,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}for(const c of kids.flat()){if(c==null)continue;e.append(c instanceof Node?c:document.createTextNode(String(c)))}return e}
+async function api(path){const headers={};const t=sessionStorage.getItem("wsr-token");if(t)headers.Authorization="Bearer "+t;const r=await fetch(path,{headers});if(r.status===401){const tok=prompt("Access token");if(tok){sessionStorage.setItem("wsr-token",tok);return api(path)}}if(!r.ok)throw new Error((await r.json().catch(()=>({detail:r.statusText}))).detail);return r.json()}
+function table(cols,rows,onclick,selected){const t=h("table",{},h("tr",{},cols.map(c=>h("th",{},c[0]))));for(const r of rows){const tr=h("tr",onclick?{"data-id":"1",onclick:()=>onclick(r)}:{},cols.map(c=>{const v=c[1](r);return h("td",{},v instanceof Node?v:(v==null?"":String(v)))}));if(selected&&selected(r))tr.className="sel";t.append(tr)}return t}
+function outcome(v){return h("span",{class:v==="passed"||v==="completed"||v==="replay_completed"?"ok":v==="failed"||v==="replay_failed"?"bad":"warn"},v||"")}
+function panel(title,...kids){return h("div",{class:"panel"},h("h3",{style:"margin:0 0 8px;font-size:14px"},title),...kids)}
+function setTabs(){const n=document.getElementById("tabs");n.replaceChildren(...TABS.map(t=>h("button",{class:t===state.tab?"on":"",onclick:()=>{state.tab=t;render()}},t)));document.getElementById("runlabel").textContent=state.run?("run "+state.run):"no run selected"}
+async function render(){setTabs();const m=document.getElementById("main");m.replaceChildren(h("p",{class:"muted"},"loading..."));try{m.replaceChildren(await VIEWS[state.tab]())}catch(e){m.replaceChildren(panel("Error",h("pre",{},String(e.message||e))))}}
+function needRun(){return panel("Select a run",h("p",{class:"muted"},"Pick a run on the History tab first."))}
+const VIEWS={
+async History(){const q=h("input",{placeholder:"search runs (steps, sources, tags, failures)",style:"width:360px"});const box=h("div");
+ async function load(){const runs=await api("/api/runs"+(q.value?"?q="+encodeURIComponent(q.value):""));box.replaceChildren(table([["run",r=>r.run_id],["pipeline",r=>r.pipeline],["kind",r=>r.kind],["status",r=>outcome(r.status)],["created",r=>(r.created_at||"").slice(0,19)],["branch",r=>r.branch],["tags",r=>(r.tags||[]).join(", ")],["commits",r=>(r.commits||[]).join(", ")],["readiness",r=>r.fidelity==null?"":Math.round(r.fidelity)],["validation",r=>outcome(r.validation_status)],["snapshots",r=>r.coverage?r.coverage.nodes_with_exact_snapshot+"/"+r.coverage.nodes:""]],runs,r=>{state.run=r.run_id;state.tab="Graph";render()},r=>r.run_id===state.run))}
+ q.addEventListener("change",load);await load();return panel("Execution history",q,box)},
+async Graph(){if(!state.run)return needRun();const g=await api("/api/runs/"+encodeURIComponent(state.run)+"/graph");const byId=Object.fromEntries(g.nodes.map(n=>[n.id,n]));const W=170,H=46,GX=60,GY=18;const pos={};g.layers.forEach((layer,i)=>layer.forEach((id,j)=>pos[id]=[20+i*(W+GX),20+j*(H+GY)]));
+ const width=20+g.layers.length*(W+GX),height=40+Math.max(...g.layers.map(l=>l.length))*(H+GY);const ns="http://www.w3.org/2000/svg";const svg=document.createElementNS(ns,"svg");svg.setAttribute("width",width);svg.setAttribute("height",height);
+ for(const e of g.edges){const[a,b]=[pos[e.from],pos[e.to]];if(!a||!b)continue;const p=document.createElementNS(ns,"path");p.setAttribute("d",`M${a[0]+W},${a[1]+H/2} C${a[0]+W+30},${a[1]+H/2} ${b[0]-30},${b[1]+H/2} ${b[0]},${b[1]+H/2}`);svg.append(p)}
+ for(const n of g.nodes){const[x,y]=pos[n.id];const grp=document.createElementNS(ns,"g");grp.style.cursor="pointer";grp.addEventListener("click",()=>{state.step=n.name;state.tab="Debugger";render()});const r=document.createElementNS(ns,"rect");r.setAttribute("x",x);r.setAttribute("y",y);r.setAttribute("width",W);r.setAttribute("height",H);r.setAttribute("rx",6);
+  const cls=[];if(n.snapshots.some(s=>s.kind==="full"&&s.status==="complete"))cls.push("snap");if(!n.replayable)cls.push("nr");if(n.actions.some(a=>a.status==="failed"))cls.push("fail");r.setAttribute("class",cls.join(" "));grp.append(r);
+  for(const[i,txt]of[[0,n.name],[1,n.op+(n.snapshots.length?"  \u25cf "+n.snapshots.map(s=>s.kind).join(","):"")]]){const t=document.createElementNS(ns,"text");t.setAttribute("x",x+8);t.setAttribute("y",y+18+i*16);t.textContent=String(txt).slice(0,26);grp.append(t)}svg.append(grp)}
+ return h("div",{},panel("Execution graph "+g.fingerprint.slice(0,12),h("p",{class:"muted"},"green border: complete full snapshot (replay boundary) - dashed red: not replayable from its descriptor - red fill: failed action. Click a step to inspect it."),h("div",{style:"overflow:auto"},svg)),panel("Steps",table([["step",n=>n.name],["op",n=>n.op],["kind",n=>n.kind],["replayable",n=>n.replayable?"yes":h("span",{class:"bad"},"no: "+(n.replay_reasons||[]).join("; "))],["determinism",n=>n.determinism],["snapshots",n=>n.snapshots.map(s=>s.name+" ("+s.kind+")").join(", ")],["actions",n=>n.actions.map(a=>a.op+" "+a.status).join(", ")],["defined at",n=>n.source_location]],g.nodes)))},
+async Debugger(){if(!state.run)return needRun();const steps=await api("/api/runs/"+encodeURIComponent(state.run)+"/steps");const snaps=await api("/api/runs/"+encodeURIComponent(state.run)+"/snapshots");const detail=h("div");
+ async function show(s){state.step=s.step;const kids=[h("p",{},h("b",{},s.step)," ",h("span",{class:"chip"},s.op)," state: ",h("b",{},s.kind),s.rows!=null?" - "+s.rows+" rows":"")];kids.push(table([["column",c=>c.name],["type",c=>c.type],["nullable",c=>c.nullable]],s.schema||[]));
+  const snap=snaps.find(x=>x.name===s.snapshot);if(snap&&(snap.kind==="full"||snap.kind==="sample")){const p=await api("/api/snapshots/"+encodeURIComponent(snap.snapshot_id)+"/preview?limit=20");const pv=p.preview;if(pv){kids.push(h("p",{class:"muted"},"preview ("+pv.notes.join("; ")+")"+(pv.masked_columns.length?" - masked: "+pv.masked_columns.join(", "):"")));kids.push(table(pv.columns.map(c=>[c,r=>typeof r[c]==="object"?JSON.stringify(r[c]):r[c]]),pv.rows))}}
+  else kids.push(h("p",{class:"muted"},"No rows captured for this step. Recompute it with sparkreplay debug (needs Spark)."));detail.replaceChildren(...kids);list()}
+ const listBox=h("div");function list(){listBox.replaceChildren(table([["#",s=>s.position],["step",s=>s.step],["op",s=>s.op],["state",s=>h("span",{class:s.kind==="captured"?"ok":s.kind==="unavailable"?"bad":"warn"},s.kind)]],steps,show,s=>s.step===state.step))}
+ list();const cur=steps.find(s=>s.step===state.step)||steps[0];if(cur)await show(cur);return h("div",{class:"row"},panel("Recorded steps (topological order)",h("p",{class:"muted"},"States: captured = exact historical rows, sampled = subset, schema_only, statistics, unavailable."),listBox),panel("State",detail))},
+async ["Replay planner"](){if(!state.run)return needRun();const g=await api("/api/runs/"+encodeURIComponent(state.run)+"/graph");const mode=h("select",{},["strict","compatible","best_effort","snapshot_only","metadata_only"].map(x=>h("option",{},x)));const opt=x=>h("option",{value:x},x||"(start)");
+ const from=h("select",{},[opt("")].concat(g.nodes.map(n=>opt(n.name))));const to=h("select",{},[opt("")].concat(g.nodes.map(n=>opt(n.name))));const out=h("div");
+ async function plan(){const q=new URLSearchParams({mode:mode.value});if(from.value)q.set("start",from.value);if(to.value)q.set("end",to.value);const p=await api("/api/runs/"+encodeURIComponent(state.run)+"/plan?"+q);out.replaceChildren(h("p",{},"status: ",outcome(p.status==="ready"?"passed":p.status==="unsupported"?"failed":"warn")," ",p.status,"  cost: "+JSON.stringify(p.cost)),table([["step",s=>(s.target?"* ":"")+s.name],["op",s=>s.op],["strategy",s=>h("span",{class:s.strategy==="blocked"?"bad":s.strategy==="recompute"?"":"ok"},s.strategy)],["notes",s=>s.reasons.concat(s.deviations).join("; ")]],p.steps),p.blocked.length?panel("Blocked",h("ul",{},p.blocked.map(b=>h("li",{},b)))):null,p.deviations.length?panel("Deviations",h("ul",{},p.deviations.map(b=>h("li",{},b)))):null,p.approval_reasons.length?panel("Approval needed",h("ul",{},p.approval_reasons.map(b=>h("li",{},b)))):null,p.side_effects.length?panel("Original side effects",table([["op",s=>s.op],["step",s=>s.step],["destination",s=>s.destination],["plan",s=>s.plan]],p.side_effects)):null,h("p",{class:"muted"},"The dashboard only plans. Execute with: sparkreplay replay "+state.run+" --approve --spark-master local[*]"))}
+ for(const el of[mode,from,to])el.addEventListener("change",plan);await plan();return panel("Replay planner",h("div",{},"mode ",mode," from ",from," to ",to),out)},
+async Compare(){const a=h("input",{placeholder:"baseline run / tag",value:state.run||""}),b=h("input",{placeholder:"candidate run / tag"});const out=h("div");
+ async function go(){const c=await api("/api/compare?baseline="+encodeURIComponent(a.value)+"&candidate="+encodeURIComponent(b.value));const s=c.structural;out.replaceChildren(panel("Structural",h("p",{},"added: "+(s.added||[]).join(", ")+" | removed: "+(s.removed||[]).join(", ")+" | changed: "+(s.changed||[]).map(x=>x.step).join(", ")+" | schema changed: "+(s.schema_changed||[]).map(x=>x.step).join(", ")+" | plan changed: "+(s.plan_changed||[]).join(", "))),panel("Outputs",table([["output",o=>o.name],["rows baseline",o=>o.rows[0]],["rows candidate",o=>o.rows[1]],["content",o=>o.content]],c.behavioral.outputs)),panel("Environment and configuration",table([["category",d=>d.category],["key",d=>d.key],["baseline",d=>d.before],["candidate",d=>d.after],["severity",d=>d.severity]],c.environment.differences||[])),panel("Runtime",table([["action",p=>p.action],["baseline ms",p=>p.baseline_ms],["candidate ms",p=>p.candidate_ms],["ratio",p=>p.ratio]],c.performance.actions)))}
+ return panel("Compare executions",a," ",b," ",h("button",{onclick:go},"compare"),out)},
+async Branches(){const bs=await api("/api/branches");return panel("Branches",table([["branch",b=>b.name],["base run",b=>b.base_run],["from step",b=>b.base_step],["parent",b=>b.parent],["head run",b=>b.head_run],["runs",b=>b.runs.join(", ")]],bs))},
+async Storage(){const s=await api("/api/storage");return h("div",{},panel("Storage",h("p",{},"snapshot bytes: "+s.snapshot_bytes+" of budget "+s.budget_bytes+" - saved by deduplication: "+s.deduplicated_bytes_saved+" - objects: "+s.objects+" ("+s.object_store_bytes+" bytes) - backend "+s.backend)),panel("Largest snapshots",table([["snapshot",x=>x.name],["run",x=>x.run_id],["bytes",x=>x.bytes]],s.largest_snapshots)),panel("Cleanup candidates (orphans)",table([["path",x=>x.path],["reason",x=>x.reason],["bytes",x=>x.bytes]],s.cleanup_candidates)),panel("Recommendations",h("ul",{},s.recommendations.map(r=>h("li",{},r)))))},
+async Reproducibility(){if(!state.run)return needRun();const[r,d,x]=await Promise.all([api("/api/runs/"+encodeURIComponent(state.run)+"/readiness"),api("/api/runs/"+encodeURIComponent(state.run)+"/determinism"),api("/api/runs/"+encodeURIComponent(state.run)+"/diagnostics")]);
+ const cats=Object.values(r.categories).concat([r.output_equivalence]);return h("div",{},panel("Replay readiness "+(r.replay_readiness==null?"n/a":Math.round(r.replay_readiness))+" / observed fidelity "+(r.observed_replay_fidelity==null?"not measured":Math.round(r.observed_replay_fidelity)),h("p",{class:"muted"},r.note+(r.readiness_cap?" - capped: "+r.readiness_cap:"")+" - confidence "+r.confidence),table([["category",c=>c.name],["score",c=>c.score==null?"n/a":Math.round(c.score)],["methodology",c=>c.methodology],["factors",c=>c.factors.join("; ")],["missing",c=>c.missing.join("; ")]],cats)),
+  panel("Nondeterminism findings",table([["class",f=>f.classification],["id",f=>f.id],["step",f=>f.step],["explanation",f=>f.explanation],["affects",f=>f.affects_outputs.join(", ")]],d.findings)),panel("Diagnostics ("+x.evaluated+" rules evaluated)",table([["severity",f=>h("span",{class:["critical","high"].includes(f.severity)?"bad":f.severity==="medium"?"warn":"muted"},f.severity)],["rule",f=>f.rule_id],["finding",f=>f.title+": "+f.message],["remediation",f=>f.remediation]],x.findings)))}
+};
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+site_name: wisen-sparkreplay
+site_description: Execution recording, time-travel debugging, replay and reproducibility validation for Apache PySpark.
+site_url: https://wisen-it-solutions-pvt-ltd.github.io/wisen-sparkreplay/
+repo_url: https://github.com/Wisen-IT-Solutions-Pvt-Ltd/wisen-sparkreplay
+repo_name: wisen-sparkreplay
+edit_uri: edit/main/docs/
+copyright: Copyright 2026 Wisen IT Solutions, Chennai. Apache License 2.0.
+
+theme:
+  name: material
+  features: [navigation.sections, navigation.top, navigation.footer, content.code.copy, search.highlight, toc.follow]
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle: {icon: material/brightness-7, name: Switch to dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle: {icon: material/brightness-4, name: Switch to light mode}
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.snippets: {check_paths: true}
+
+plugins: [search]
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/Wisen-IT-Solutions-Pvt-Ltd/wisen-sparkreplay
+    - icon: fontawesome/solid/graduation-cap
+      link: https://pythontrainingcourses.com/data-engineering/pyspark-training/
+      name: PySpark Course
+    - icon: fontawesome/solid/house
+      link: https://pythontrainingcourses.com
+      name: Homepage
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Installation: installation.md
+      - Quick start: quickstart.md
+      - Concepts and operating modes: concepts.md
+      - Examples: examples.md
+      - Case studies: case-studies.md
+  - Guides:
+      - Recording and instrumentation: guides/recording.md
+      - Snapshots, checkpoints and storage: guides/snapshots.md
+      - Time-travel debugging and breakpoints: guides/debugging.md
+      - Replay, SQL and UDFs: guides/replay.md
+      - Recovery, branches, commits and tags: guides/recovery-branching.md
+      - Environment, sources and determinism: guides/reproducibility.md
+      - Comparison and validation: guides/comparison-validation.md
+      - Structured Streaming: guides/streaming.md
+      - Retention, storage, bundles and search: guides/operations.md
+      - Dashboard and reports: guides/dashboard-reports.md
+      - CI/CD: guides/cicd.md
+      - Plugins, AI and ecosystem: guides/plugins-ai-ecosystem.md
+      - Policies: guides/policies.md
+  - Reference:
+      - Python API: reference/api.md
+      - Command line: reference/cli.md
+      - Rule catalog: rules.md
+      - Replayable operations: reference/operations.md
+      - Policy settings: reference/policy.md
+  - Project:
+      - Architecture: architecture.md
+      - Decisions:
+          - Structured descriptors: adr/001-structured-descriptors.md
+          - No Column serialization: adr/002-no-column-serialization.md
+          - Manifest-last publication: adr/003-manifest-last-publication.md
+          - SQLite index: adr/004-sqlite-index.md
+          - One SQL generator: adr/005-one-sql-generator.md
+          - Honest verdicts: adr/006-honest-verdicts.md
+          - Isolated replays: adr/007-isolated-replays.md
+      - Implementation status: status.md
+      - Roadmap: roadmap.md
+      - Security and privacy: security.md
+      - Compatibility: compatibility.md
+      - Performance: performance.md
+      - Limitations: limitations.md
+      - Troubleshooting: troubleshooting.md
+      - FAQ: faq.md
+      - Changelog: changelog.md
