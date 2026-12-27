@@ -35,7 +35,7 @@ def compute_fingerprint(df: Any) -> dict[str, Any]:
         F.count(F.lit(1)).alias("rows"),
         F.sum(F.col("h64").cast("decimal(38,0)")).alias("s64"),
         F.sum(F.col("h32").cast("decimal(38,0)")).alias("s32"),
-        F.bit_xor("h64").alias("x64"),
+        F.expr("bit_xor(h64)").alias("x64"),  # SQL function: also on PySpark 3.4 (F.bit_xor is 3.5+)
     ).collect()[0]
     return {
         "method": FINGERPRINT_METHOD,
